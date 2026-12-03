@@ -1,0 +1,81 @@
+name: Sync upstream manifest
+
+# Takes LineageOS/android as-is, then re-applies the device customizations:
+# snippets/X6837.xml, snippets/extras.xml, their include lines and README.mkdn.
+# Any other local edit to upstream files is overwritten.
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+
+env:
+  BRANCH: lineage-24.0
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+
+      - name: Merge LineageOS/android
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/LineageOS/android.git "$BRANCH"
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo 'Already up to date'
+            exit 0
+          fi
+          mine=$(git rev-parse HEAD)
+          git merge -s ours --no-commit FETCH_HEAD
+          git read-tree --reset -u FETCH_HEAD
+          rm -rf .github
+          git checkout "$mine" -- .github README.mkdn snippets/X6837.xml snippets/extras.xml
+          sed -i 's|^</manifest>|  <include name="snippets/X6837.xml" />\n  <include name="snippets/extras.xml" />\n</manifest>|' default.xml
+          git add -A
+
+      - name: Verify manifest
+        run: |
+          python3 - <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          includes = [i.get('name') for i in ET.parse('default.xml').getroot().findall('include')]
+          for name in ('snippets/X6837.xml', 'snippets/extras.xml'):
+              if includes.count(name) != 1:
+                  sys.exit(f'include must appear exactly once: {name}')
+          seen = {}
+          def load(f):  # document order, following nested includes
+              for e in ET.parse(f).getroot():
+                  if e.tag == 'include':
+                      load(e.get('name'))
+                  elif e.tag == 'remove-project':
+                      key = e.get('path') or e.get('name')
+                      seen.pop(key, None)
+                  elif e.tag == 'project':
+                      path = e.get('path') or e.get('name')
+                      if path in seen:
+                          sys.exit(f'duplicate project path {path}: {seen[path]} and {f}')
+                      seen[path] = f
+          load('default.xml')
+          print(f'OK: {len(seen)} projects')
+          PY
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          if [ ! -f .git/MERGE_HEAD ]; then
+            echo 'Nothing to push'
+            exit 0
+          fi
+          git commit -m "Merge LineageOS $BRANCH"
+          git push origin "HEAD:$BRANCH"

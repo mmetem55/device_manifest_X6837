@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
     <!-- Infinix Hot 40 Pro (X6837) -->
-    <project path="device/infinix/X6837" name="mmetem55/device_infinix_X6837" remote="github" revision="lineage-24.0" />
-    <project path="device/infinix/X6837-kernel" name="mmetem55/device_infinix_X6837-kernel" remote="github" revision="lineage-23.2" />
+    <project path="device/infinix/X6837" name="mmetem55/android_device_infinix_X6837" remote="github" revision="lineage-24.0" />
+    <!-- Kernel platform (Kleaf) workspace; our kernel tree replaces AOSP kernel/common -->
+    <include name="snippets/kernel-6.12.xml" />
+    <remove-project path="kernel/platform/kernel-6.12/common" />
+    <project path="kernel/platform/kernel-6.12/common" name="mmetem55/android_kernel_infinix_X6837" remote="github" revision="android16-6.12" />
     <project path="device/mediatek/sepolicy_vndr" name="LineageOS/android_device_mediatek_sepolicy_vndr" remote="github" revision="lineage-24.0" />
     <project path="hardware/mediatek" name="LineageOS/android_hardware_mediatek" remote="github" revision="lineage-24.0" />
-    <project path="vendor/infinix/X6837" name="mmetem55/vendor_infinix_X6837" remote="github" revision="lineage-24.0" />
+    <project path="hardware/slm/nfc" name="mmetem55/android_hardware_slm_nfc" remote="github" revision="main" />
+    <project path="vendor/infinix/X6837" name="mmetem55/android_vendor_infinix_X6837" remote="github" revision="lineage-24.0" />
     <project path="vendor/mediatek/ims" name="mmetem55/android_vendor_mediatek_ims" remote="github" revision="android-17" />
 </manifest>
